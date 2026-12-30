@@ -2,7 +2,6 @@ package dev.openrune.toml.rsconfig
 
 import dev.openrune.toml.TomlMapper
 import dev.openrune.toml.configuration.getExtensionSetting
-import dev.openrune.definition.constants.ConstantProvider
 
 /**
  * Handles quoted constant replacement before TOML parsing.
@@ -25,7 +24,7 @@ internal object ConstantReplacement {
     private val idEqualsQuoted = Regex("^\\s*id\\s*=\\s*\"", RegexOption.IGNORE_CASE)
 
     /**
-     * Resolves known constant tokens from `ConstantProvider` when enabled for the mapper.
+     * Resolves known constant tokens through the mapper's [ConstantLookup] when enabled for it.
      */
     fun apply(mapper: TomlMapper, input: String): String {
         val options = mapper.getExtensionSetting(RS_CONFIG_OPTIONS_KEY) as? RsConfigOptions
@@ -36,29 +35,26 @@ internal object ConstantReplacement {
         val hasConstantLikeQuotedToken = hasQuotedTokenWithDot(normalized)
         if (!hasConstantLikeQuotedToken) return normalized
 
-        val tableTypes = if (constantProviderEnabled) {
-            ConstantProvider.types.map { it.lowercase() }.toSet()
-        } else {
-            emptySet()
-        }
+        val lookup = if (constantProviderEnabled) options?.resolvedConstantLookup else null
+        val tableTypes = lookup?.tables?.mapTo(HashSet()) { it.lowercase() }.orEmpty()
 
         if (!constantProviderEnabled) {
-            return replaceConstantsLegacy(normalized, tableTypes, constantProviderEnabled = false)
+            return replaceConstants(normalized, tableTypes, lookup, constantProviderEnabled = false)
         }
 
         if (tableTypes.isEmpty()) {
-            return replaceConstantsLegacy(normalized, tableTypes, constantProviderEnabled = true)
+            return replaceConstants(normalized, tableTypes, lookup, constantProviderEnabled = true)
         }
 
-        val withDebugName = injectDebugNameAfterIdInArrayTableBlocks(normalized, tableTypes)
-        return replaceConstantsLegacy(withDebugName, tableTypes, constantProviderEnabled = true)
+        val withDebugName = injectDebugNameAfterIdInArrayTableBlocks(normalized, tableTypes, lookup)
+        return replaceConstants(withDebugName, tableTypes, lookup, constantProviderEnabled = true)
     }
 
     /**
      * For each segment between consecutive `[[...]]` lines, insert `debugName` after the first
      * `id = "constant"` line when appropriate.
      */
-    private fun injectDebugNameAfterIdInArrayTableBlocks(normalized: String, tableTypes: Set<String>): String {
+    private fun injectDebugNameAfterIdInArrayTableBlocks(normalized: String, tableTypes: Set<String>, lookup: ConstantLookup?): String {
         val lines = normalized.split('\n')
         val arrayHeaderIndices = lines.indices.filter { isArrayTableHeaderLine(lines[it]) }
         if (arrayHeaderIndices.isEmpty()) return normalized
@@ -71,12 +67,12 @@ internal object ConstantReplacement {
             val from = arrayHeaderIndices[i]
             val toExclusive = if (i + 1 < arrayHeaderIndices.size) arrayHeaderIndices[i + 1] else lines.size
             val block = lines.subList(from, toExclusive)
-            out.addAll(transformArrayTableBlockForDebugName(block, tableTypes))
+            out.addAll(transformArrayTableBlockForDebugName(block, tableTypes, lookup))
         }
         return out.joinToString("\n")
     }
 
-    private fun transformArrayTableBlockForDebugName(block: List<String>, tableTypes: Set<String>): List<String> {
+    private fun transformArrayTableBlockForDebugName(block: List<String>, tableTypes: Set<String>, lookup: ConstantLookup?): List<String> {
         if (block.isEmpty()) return block
         val hasDebugName = block.any { line ->
             val t = line.trimStart()
@@ -86,7 +82,7 @@ internal object ConstantReplacement {
 
         val idLineIndex = block.indexOfFirst { line ->
             val token = quotedRhsTokenAfterIdEquals(line) ?: return@indexOfFirst false
-            isResolvableConstantToken(token, tableTypes)
+            isResolvableConstantToken(token, tableTypes, lookup)
         }
         if (idLineIndex < 0) return block
 
@@ -107,13 +103,13 @@ internal object ConstantReplacement {
         }
     }
 
-    private fun isResolvableConstantToken(token: String, tableTypes: Set<String>): Boolean {
+    private fun isResolvableConstantToken(token: String, tableTypes: Set<String>, lookup: ConstantLookup?): Boolean {
         val tablePrefix = token.substringBefore('.', missingDelimiterValue = "").trim()
         val table = tablePrefix.lowercase()
         val looksLikeConstant =
             '.' in token && constantTablePrefix.matches(tablePrefix)
         if (!looksLikeConstant || table !in tableTypes) return false
-        return ConstantProvider.getMappingOrNull(token) != null
+        return lookup?.resolve(token) != null
     }
 
     private fun quotedRhsTokenAfterIdEquals(line: String): String? {
@@ -144,12 +140,13 @@ internal object ConstantReplacement {
     }
 
     /**
-     * Original whole-document pass (no debugName injection). Used when the provider is disabled
-     * (error path), when no constant types are loaded (error path), or after debugName injection.
+     * Whole-document pass (no debugName injection). Used when replacement is disabled (error path),
+     * when no lookup is installed (error path), or after debugName injection.
      */
-    private fun replaceConstantsLegacy(
+    private fun replaceConstants(
         normalized: String,
         tableTypes: Set<String>,
+        lookup: ConstantLookup?,
         constantProviderEnabled: Boolean,
     ): String =
         buildString(normalized.length) {
@@ -186,10 +183,18 @@ internal object ConstantReplacement {
                     )
                 }
 
+                if (lookup == null) {
+                    error(
+                        "rsconfig constant lookup requested for \"$token\", but no ConstantLookup is " +
+                            "available. Pass one to enableConstantProvider(lookup), or install one " +
+                            "in ConstantLookup.default, before decoding.",
+                    )
+                }
+
                 if (tableTypes.isEmpty()) {
                     error(
-                        "rsconfig constant lookup requested for \"$token\", but no constants are loaded. " +
-                            "Load constants first (e.g. ConstantProvider.load(...)) before decode.",
+                        "rsconfig constant lookup requested for \"$token\", but the ConstantLookup " +
+                            "reports no tables. Load its mappings before decoding.",
                     )
                 }
 
@@ -199,7 +204,7 @@ internal object ConstantReplacement {
                     continue
                 }
 
-                val mapped = ConstantProvider.getMappingOrNull(token)
+                val mapped = lookup?.resolve(token)
                     ?: error("rsconfig constant mapping '$token' not found in table '$table'")
                 append(mapped)
                 cursor = quoteEnd + 1

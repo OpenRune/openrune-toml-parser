@@ -6,8 +6,8 @@ plugins {
     id("maven-publish")
 }
 
-val buildDirectory = System.getenv("HOSTING_DIRECTORY") ?: "D:\\OpenRune\\openrune-hosting"
-val buildNumber = "1.1"
+val buildDirectory = System.getenv("HOSTING_DIRECTORY") ?: "C:\\Users\\home\\Desktop\\Programming\\Rsps\\OpenRune\\hosting"
+val buildNumber = "1.2"
 val publishedArtifacts = mapOf(
     "toml-annotations" to "toml-annotations",
     "konbini" to "toml-konbini",

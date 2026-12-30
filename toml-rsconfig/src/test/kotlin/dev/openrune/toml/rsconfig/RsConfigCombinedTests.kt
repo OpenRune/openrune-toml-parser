@@ -1,7 +1,7 @@
 package dev.openrune.toml.rsconfig
 
 import dev.openrune.toml.tomlMapper
-import dev.openrune.definition.constants.ConstantProvider
+
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 class RsConfigCombinedTests {
     @Test
     fun `global token namespace is resolved independently from local tokens`() {
-        ConstantProvider.load(
+        useConstants(
             TestMappingProvider(
                 mutableMapOf(
                     "obj" to mutableMapOf("obj.shark" to 385)

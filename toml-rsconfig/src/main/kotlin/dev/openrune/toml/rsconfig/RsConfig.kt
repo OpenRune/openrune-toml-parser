@@ -22,8 +22,14 @@ data class RsConfigOptions internal constructor(
     val allowedTableHeaders: Set<String>,
     val constantProviderEnabled: Boolean,
     val tokenizedReplacementEnabled: Boolean,
-    val tokenizedReplacements: Map<String, String>
-)
+    val tokenizedReplacements: Map<String, String>,
+    /** Resolves constant tokens for this mapper; null falls back to [ConstantLookup.default]. */
+    val constantLookup: ConstantLookup? = null,
+) {
+    /** The lookup this mapper should use, whether given here or installed globally. */
+    val resolvedConstantLookup: ConstantLookup?
+        get() = constantLookup ?: ConstantLookup.default
+}
 
 /**
  * One root `[[table]]` block after RuneScape-style normalization: the array-table name and the parsed TOML subtree.
@@ -36,6 +42,7 @@ data class RuneScapeTomlBlock(
 class RsConfigConfigurator internal constructor() {
     private val allowedHeaders = linkedSetOf<String>()
     private var constantProviderEnabled = false
+    private var constantLookup: ConstantLookup? = null
     private var tokenizedReplacementEnabled = false
     private val tokenizedReplacements = mutableMapOf<String, String>()
 
@@ -45,8 +52,15 @@ class RsConfigConfigurator internal constructor() {
             .forEach { allowedHeaders += it }
     }
 
+    /** Resolves constant tokens with [ConstantLookup.default], which a consumer installs once. */
     fun enableConstantProvider(enabled: Boolean = true) {
         constantProviderEnabled = enabled
+    }
+
+    /** Resolves constant tokens with [lookup], in preference to [ConstantLookup.default]. */
+    fun enableConstantProvider(lookup: ConstantLookup) {
+        constantProviderEnabled = true
+        constantLookup = lookup
     }
 
     /**
@@ -135,6 +149,7 @@ class RsConfigConfigurator internal constructor() {
         RsConfigOptions(
             allowedTableHeaders = allowedHeaders.toSet(),
             constantProviderEnabled = constantProviderEnabled,
+            constantLookup = constantLookup,
             tokenizedReplacementEnabled = tokenizedReplacementEnabled,
             tokenizedReplacements = tokenizedReplacements.toMap()
         )

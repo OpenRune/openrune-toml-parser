@@ -1,7 +1,7 @@
 package dev.openrune.toml.rsconfig
 
 import dev.openrune.toml.tomlMapper
-import dev.openrune.definition.constants.ConstantProvider
+
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -9,7 +9,7 @@ import kotlin.test.assertFailsWith
 class RsConfigConstantTests {
     @Test
     fun `enableConstantProvider replaces constants before parse`() {
-        ConstantProvider.load(
+        useConstants(
             TestMappingProvider(
                 mutableMapOf(
                     "items" to mutableMapOf(
@@ -67,7 +67,7 @@ class RsConfigConstantTests {
 
     @Test
     fun `enableConstantProvider leaves quoted keys for unknown tables unchanged`() {
-        ConstantProvider.load(
+        useConstants(
             TestMappingProvider(
                 mutableMapOf(
                     "npcs" to mutableMapOf(
@@ -101,7 +101,7 @@ class RsConfigConstantTests {
 
     @Test
     fun `inject debugName after id in array table block then replace constants`() {
-        ConstantProvider.load(
+        useConstants(
             TestMappingProvider(
                 mutableMapOf(
                     "varbit" to mutableMapOf(
@@ -146,7 +146,7 @@ class RsConfigConstantTests {
 
     @Test
     fun `does not inject debugName when already set in same array table block`() {
-        ConstantProvider.load(
+        useConstants(
             TestMappingProvider(
                 mutableMapOf(
                     "varbit" to mutableMapOf(
@@ -187,7 +187,7 @@ class RsConfigConstantTests {
 
     @Test
     fun `debugName suffix is token text after first dot`() {
-        ConstantProvider.load(
+        useConstants(
             TestMappingProvider(
                 mutableMapOf(
                     "npcs" to mutableMapOf(

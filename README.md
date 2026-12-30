@@ -63,11 +63,41 @@ enabledTokenizedReplacement(mapOf("param_key_one" to "hey3"))
 
 ## Constant Replacement
 
-Constant replacement resolves quoted keys like `"obj.shark"` using `ConstantProvider`.
+Constant replacement resolves quoted `table.name` keys like `"obj.shark"` to numbers before parsing.
+
+Where those names come from is yours to say: rsconfig asks for a `ConstantLookup` and has no other
+knowledge of them.
 
 ```kotlin
-ConstantProvider.load(File("..."))
+interface ConstantLookup {
+    val tables: Collection<String>     // prefixes that may appear before the dot
+    fun resolve(token: String): Int?   // the whole "table.name" token -> its number
+}
 ```
+
+Supply one per mapper:
+
+```kotlin
+val mapper = tomlMapper {
+    rsconfig {
+        enableConstantProvider(ConstantLookup.of(mapOf("obj.shark" to 385)))
+    }
+}
+```
+
+Or declare it on the classpath and let `enableConstantProvider()` find it, which is what a project
+with one source of names wants — no install call, so nothing depends on which decode runs first:
+
+```
+src/main/resources/META-INF/services/dev.openrune.toml.rsconfig.ConstantLookup
+```
+
+```
+com.example.MyConstantLookup
+```
+
+The implementation needs a public no-arg constructor, so a class rather than a Kotlin `object`.
+`ConstantLookup.default` can also be set directly, which takes precedence and is handy in tests.
 
 ```toml
 [[config]]
@@ -76,7 +106,8 @@ settings = 90
 "obj.shark" = 34
 ```
 
-With `enableConstantProvider()`, `"obj.shark"` is replaced by its numeric id before decode.
+A quoted token whose prefix is not one of the lookup's `tables` is left alone, so prose and values
+like `"x1.0"` pass through untouched.
 
 ## Combined Example
 

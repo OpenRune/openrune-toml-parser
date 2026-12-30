@@ -1,7 +1,7 @@
 package dev.openrune.toml.rsconfig
 
 import dev.openrune.toml.tomlMapper
-import dev.openrune.definition.constants.ConstantProvider
+
 import kotlin.io.path.createTempFile
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.writeText
@@ -29,7 +29,7 @@ class RsConfigTokenTests {
             }
         }
 
-        ConstantProvider.load(
+        useConstants(
             TestMappingProvider(
                 mutableMapOf(
                     "items" to mutableMapOf("items.dragonlong" to 4158)
@@ -55,7 +55,7 @@ class RsConfigTokenTests {
                 """.trimIndent()
             )
 
-            ConstantProvider.load(
+            useConstants(
                 TestMappingProvider(
                     mutableMapOf(
                         "items" to mutableMapOf("items.dragonlong" to 4158)
@@ -91,7 +91,7 @@ class RsConfigTokenTests {
 
     @Test
     fun `tokenized replacements from current document are applied`() {
-        ConstantProvider.load(
+        useConstants(
             TestMappingProvider(
                 mutableMapOf(
                     "items" to mutableMapOf("items.dragonlong" to 4158)

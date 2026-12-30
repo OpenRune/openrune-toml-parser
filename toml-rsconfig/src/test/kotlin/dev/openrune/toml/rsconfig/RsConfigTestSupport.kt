@@ -1,8 +1,5 @@
 package dev.openrune.toml.rsconfig
 
-import dev.openrune.definition.constants.MappingProvider
-import java.io.File
-
 @RsTableHeaders("config")
 internal data class Config(
     val settings: Int = 0,
@@ -37,9 +34,17 @@ internal data class NpcRow(
     val hp: Int = 0,
 )
 
+/** Mappings keyed table -> (whole `table.name` token -> id), the shape a real provider holds. */
 internal class TestMappingProvider(
-    override val mappings: MutableMap<String, MutableMap<String, Int>>
-) : MappingProvider {
-    override fun load(vararg mappings: File) = Unit
-    override fun getSupportedExtensions(): List<String> = emptyList()
+    private val mappings: Map<String, Map<String, Int>>
+) : ConstantLookup {
+    override val tables: Collection<String> get() = mappings.keys
+
+    override fun resolve(token: String): Int? =
+        mappings[token.substringBefore('.')]?.get(token)
+}
+
+/** Installs [provider] for the duration of a test. */
+internal fun useConstants(provider: TestMappingProvider) {
+    ConstantLookup.default = provider
 }
